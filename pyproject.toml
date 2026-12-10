@@ -1,15 +1,12 @@
 [project]
 name = "packet-tracer-mcp"
-version = "1.0.0"
-description = "Servidor MCP para realizar prácticas de Cisco Packet Tracer (VLANs, enrutamiento inter-VLAN, DHCP, OSPF) y tomar capturas como evidencia"
+version = "1.1.0"
+description = "Servidor MCP para realizar prácticas de Cisco Packet Tracer en segundo plano, tomar capturas como evidencia y generar el informe técnico (formato UTEQ, Word o LaTeX)"
 requires-python = ">=3.10"
 dependencies = [
   "mcp[cli]>=1.10",
   "pydantic>=2",
   "pillow>=10",
-  "pyautogui>=0.9.54",
-  "pyperclip>=1.8",
-  "pygetwindow>=0.0.9",
   "python-docx>=1.1",
 ]
 
