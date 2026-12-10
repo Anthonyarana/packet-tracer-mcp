@@ -573,26 +573,35 @@ def _post_tecla(hwnd, vk: int, caracter: str | None = None,
         PostMessageW(hwnd, WM_KEYUP, vk, lp_arriba)
 
 
+def _post_caracter(hwnd, ch: str) -> None:
+    """Un carácter imprimible: SOLO WM_CHAR.
+
+    Si además se manda WM_KEYDOWN, el bucle de mensajes de Packet Tracer llama a
+    TranslateMessage, que genera otro WM_CHAR y el carácter sale duplicado
+    ("R1" -> "Rr11"). Qt acepta el WM_CHAR suelto como texto escrito.
+    """
+    PostMessageW(hwnd, WM_CHAR, ord(ch), 1)
+
+
 def escribir_fondo(hwnd, texto: str, enter: bool = False) -> None:
     """Escribe texto en la ventana sin activarla (no usa portapapeles ni teclado real)."""
     validar(hwnd)
     for ch in texto:
-        if ch == "\n":
-            _post_tecla(hwnd, 0x0D, "\r")
-            continue
-        info = VkKeyScanW(ch)
-        vk = info & 0xFF if info != -1 else 0
-        _post_tecla(hwnd, vk, ch)
+        if ch in "\r\n":
+            _post_tecla(hwnd, 0x0D)  # TranslateMessage genera el '\r'
+        else:
+            _post_caracter(hwnd, ch)
     if enter:
-        _post_tecla(hwnd, 0x0D, "\r")
+        _post_tecla(hwnd, 0x0D)
 
 
 def combinacion_fondo(hwnd, combinacion: str) -> None:
     """Pulsa 'enter', 'ctrl+z', 'ctrl+shift+6'... en segundo plano.
 
-    Para las combinaciones se comparte el estado del teclado SOLO con el hilo de
-    Packet Tracer (AttachThreadInput), de modo que las teclas que tú pulses en
-    otras aplicaciones no se ven afectadas.
+    Las teclas se mandan como WM_KEYDOWN/WM_KEYUP y Windows (TranslateMessage)
+    genera el carácter correspondiente. Para las combinaciones se comparte el
+    estado del teclado SOLO con el hilo de Packet Tracer (AttachThreadInput),
+    de modo que las teclas que tú pulses en otras aplicaciones no se ven afectadas.
     """
     validar(hwnd)
     for paso in combinacion.split():
@@ -606,30 +615,20 @@ def combinacion_fondo(hwnd, combinacion: str) -> None:
                 raise ErrorVentana(f"Modificador no válido: {m}")
             vk_mods.append(TECLAS_VK[m])
         if tecla in TECLAS_VK:
-            vk, caracter = TECLAS_VK[tecla], None
-            if vk == 0x0D:
-                caracter = "\r"
-            elif vk == 0x09:
-                caracter = "\t"
-            elif vk == 0x08:
-                caracter = "\b"
-            elif vk == 0x20:
-                caracter = " "
+            vk = TECLAS_VK[tecla]
         elif len(tecla) == 1:
+            if not vk_mods:
+                _post_caracter(hwnd, tecla)
+                time.sleep(0.12)
+                continue
             info = VkKeyScanW(tecla)
             vk = info & 0xFF if info != -1 else 0
-            caracter = tecla
         else:
             raise ErrorVentana(f"Tecla desconocida: {tecla}")
-        if vk_mods and caracter and VK_CONTROL in vk_mods:
-            if caracter.isalpha():
-                caracter = chr(ord(caracter.upper()) - 64)  # Ctrl+Z -> \x1a
-            elif caracter == "6":
-                caracter = "\x1e"  # Ctrl+Shift+6, secuencia de escape de IOS
         if vk_mods:
-            _con_modificadores(hwnd, vk_mods, lambda: _post_tecla(hwnd, vk, caracter))
+            _con_modificadores(hwnd, vk_mods, lambda: _post_tecla(hwnd, vk))
         else:
-            _post_tecla(hwnd, vk, caracter)
+            _post_tecla(hwnd, vk)
         time.sleep(0.12)
 
 
